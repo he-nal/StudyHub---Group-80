@@ -94,6 +94,13 @@ object StudyGroupValidator {
 
 class NotOwnerException : Exception("You can only manage your own study groups")
 
+// one accepted member, name/email come from their request (see fetchMembers)
+data class GroupMember(
+    val uid: String,
+    val name: String,
+    val email: String
+)
+
 // signed-in user's profile, read from users/{uid}
 data class CurrentProfile(
     val uid: String,
@@ -194,6 +201,30 @@ object StudyGroupRepository {
     suspend fun memberCount(groupId: String): Result<Int> = try {
         require(groupId.isNotBlank()) { "Missing group id" }
         Result.success(groupMembers.child(groupId).get().await().childrenCount.toInt())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    // only the group's leader and its accepted members get the member list
+    fun canSeeMembers(group: StudyGroup, uid: String, myStatus: RequestStatus?): Boolean =
+        group.ownerId == uid || myStatus == RequestStatus.ACCEPTED
+
+    // groupMembers only stores uid -> true, so the name and email are taken from
+    // the accepted request at groupRequests/{groupId}/{uid}
+    suspend fun fetchMembers(groupId: String): Result<List<GroupMember>> = try {
+        require(groupId.isNotBlank()) { "Missing group id" }
+        val uids = groupMembers.child(groupId).get().await().children.mapNotNull { it.key }
+        val members = uids.map { uid ->
+            val req = root.child("groupRequests").child(groupId).child(uid).get().await()
+            GroupMember(
+                uid = uid,
+                name = req.child("studentName").getValue(String::class.java).orEmpty().ifBlank { "(no name)" },
+                email = req.child("studentEmail").getValue(String::class.java).orEmpty()
+            )
+        }
+        Result.success(members.sortedBy { it.name.lowercase() })
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
