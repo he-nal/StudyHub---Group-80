@@ -69,7 +69,7 @@ fun MyStudyGroupsScreen(
             text = {
                 Text(
                     "\"${group.name}\" and all of its requests and members will be " +
-                        "permanently deleted. This can't be undone."
+                            "permanently deleted. This can't be undone."
                 )
             },
             confirmButton = {
@@ -158,14 +158,23 @@ fun MyStudyGroupsScreen(
                                     supportingContent = {
                                         Text(
                                             "${group.courseCode} – ${group.courseTitle}\n" +
-                                                "${group.meetingDetails}\n" +
-                                                "Capacity ${group.capacity} · " +
-                                                if (group.active) "Active" else "Inactive"
+                                                    "${group.meetingDetails}\n" +
+                                                    "Capacity ${group.capacity} · " +
+                                                    if (group.active) "Active" else "Inactive"
                                         )
                                     },
                                     trailingContent = {
                                         // stacked like the course list buttons
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    context.startActivity(
+                                                        Intent(context, GroupRequestsActivity::class.java)
+                                                            .putExtra(EXTRA_GROUP_ID, group.id)
+                                                    )
+                                                },
+                                                modifier = Modifier.width(110.dp)
+                                            ) { Text("Requests") }
                                             OutlinedButton(
                                                 onClick = {
                                                     formLauncher.launch(

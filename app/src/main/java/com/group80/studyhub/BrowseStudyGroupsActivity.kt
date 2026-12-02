@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,12 @@ private sealed interface BrowseState {
     ) : BrowseState
 }
 
+private fun StudyGroup.matches(query: String): Boolean =
+    query.isEmpty() ||
+            courseCode.replace(" ", "").contains(query.replace(" ", ""), ignoreCase = true) ||
+            courseTitle.contains(query, ignoreCase = true) ||
+            categoryName.contains(query, ignoreCase = true)
+
 // active groups + the student's own request status for each
 @Composable
 fun BrowseStudyGroupsScreen(
@@ -49,6 +56,9 @@ fun BrowseStudyGroupsScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     var busyId by remember { mutableStateOf<String?>(null) } // group being requested
     var actionError by remember { mutableStateOf<String?>(null) }
+    var showFilter by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
 
     // detail screen finishes with RESULT_OK after a request is sent, so refresh the statuses
     val detailLauncher = rememberLauncherForActivityResult(
@@ -70,6 +80,44 @@ fun BrowseStudyGroupsScreen(
         }
     }
 
+    if (showFilter) {
+        val categories = (state as? BrowseState.Loaded)?.groups
+            ?.map { it.categoryName }
+            ?.filter { it.isNotBlank() }
+            ?.distinct()
+            ?.sorted()
+            .orEmpty()
+        val options = listOf("All categories") + categories
+        AlertDialog(
+            onDismissRequest = { showFilter = false },
+            title = { Text("Search and filter") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("Course code, title or category") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    DropdownField(
+                        label = "category",
+                        selected = category?.takeIf { it in categories } ?: "All categories",
+                        options = options,
+                        error = null,
+                        onSelected = { index -> category = if (index == 0) null else options[index] }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFilter = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = { query = ""; category = null }) { Text("Clear") }
+            }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -88,7 +136,12 @@ fun BrowseStudyGroupsScreen(
                 "Active groups (${(state as BrowseState.Loaded).groups.size})"
             else "Active groups"
             Text(title, style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { reloadKey++ }) { Text("Refresh") }
+            Row {
+                TextButton(onClick = { showFilter = true }) {
+                    Text(if (query.isNotBlank() || category != null) "Filter (on)" else "Filter")
+                }
+                TextButton(onClick = { reloadKey++ }) { Text("Refresh") }
+            }
         }
         HorizontalDivider()
 
@@ -107,24 +160,33 @@ fun BrowseStudyGroupsScreen(
                         modifier = Modifier.align(Alignment.Center).padding(16.dp),
                         textAlign = TextAlign.Center
                     )
-                is BrowseState.Loaded ->
+                is BrowseState.Loaded -> {
+                    val visible = s.groups.filter {
+                        (category == null || it.categoryName == category) && it.matches(query.trim())
+                    }
                     if (s.groups.isEmpty()) {
                         Text(
                             "No active study groups yet.",
                             modifier = Modifier.align(Alignment.Center).padding(16.dp),
                             textAlign = TextAlign.Center
                         )
+                    } else if (visible.isEmpty()) {
+                        Text(
+                            "No study groups match your search.",
+                            modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                            textAlign = TextAlign.Center
+                        )
                     } else {
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
-                            items(s.groups, key = { it.id }) { group ->
+                            items(visible, key = { it.id }) { group ->
                                 val status = s.statuses[group.id]
                                 ListItem(
                                     headlineContent = { Text(group.name) },
                                     supportingContent = {
                                         Text(
                                             "${group.courseCode} – ${group.courseTitle}\n" +
-                                                "${group.meetingDetails}\n" +
-                                                "Capacity ${group.capacity}"
+                                                    "${group.meetingDetails}\n" +
+                                                    "Capacity ${group.capacity}"
                                         )
                                     },
                                     trailingContent = {
@@ -169,6 +231,7 @@ fun BrowseStudyGroupsScreen(
                             }
                         }
                     }
+                }
             }
         }
     }

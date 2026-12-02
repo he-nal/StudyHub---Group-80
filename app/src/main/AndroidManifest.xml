@@ -17,6 +17,7 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.StudyHub"
             android:windowSoftInputMode="adjustResize">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -26,6 +27,7 @@
         <activity
             android:name=".CreateCourseActivity"
             android:exported="false" />
+
 
         <activity
             android:name=".CourseDetailActivity"
@@ -52,6 +54,9 @@
             android:exported="false" />
         <activity
             android:name=".StudyGroupDetailActivity"
+            android:exported="false" />
+        <activity
+            android:name=".GroupRequestsActivity"
             android:exported="false" />
     </application>
 
