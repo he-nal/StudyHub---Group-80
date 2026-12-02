@@ -52,7 +52,8 @@ private sealed interface GroupDetailState {
         val group: StudyGroup,
         val members: Int,
         val role: String,
-        val myStatus: RequestStatus?
+        val myStatus: RequestStatus?,
+        val memberList: List<GroupMember>? // null = this user isn't allowed to see it
     ) : GroupDetailState
 }
 
@@ -83,14 +84,27 @@ fun StudyGroupDetailScreen(
         // only students have a request status
         val statusResult = if (role == "STUDENT") MembershipRequestRepository.statusFor(groupId) else null
         val statusFailure = statusResult?.exceptionOrNull()
-        state = if (statusFailure != null) {
-            GroupDetailState.Error(statusFailure.message ?: "Could not load request status")
+        if (statusFailure != null) {
+            state = GroupDetailState.Error(statusFailure.message ?: "Could not load request status")
+            return@LaunchedEffect
+        }
+        val group = groupResult.getOrThrow()
+        val myStatus = statusResult?.getOrNull()
+        // member list: only for the group's leader and its accepted members
+        val membersResult =
+            if (StudyGroupRepository.canSeeMembers(group, profile.getOrThrow().uid, myStatus)) {
+                StudyGroupRepository.fetchMembers(groupId)
+            } else null
+        val membersFailure = membersResult?.exceptionOrNull()
+        state = if (membersFailure != null) {
+            GroupDetailState.Error(membersFailure.message ?: "Could not load members")
         } else {
             GroupDetailState.Loaded(
-                group = groupResult.getOrThrow(),
+                group = group,
                 members = countResult.getOrThrow(),
                 role = role,
-                myStatus = statusResult?.getOrNull()
+                myStatus = myStatus,
+                memberList = membersResult?.getOrNull()
             )
         }
     }
@@ -129,6 +143,23 @@ fun StudyGroupDetailScreen(
                         GroupDetailRow("Capacity", "${s.members} of ${group.capacity} spots filled")
                         GroupDetailRow("Status", if (group.active) "Active" else "Inactive")
                         GroupDetailRow("Study group leader", group.ownerName.ifBlank { "Not specified" })
+
+                        s.memberList?.let { list ->
+                            HorizontalDivider()
+                            Text("Members (${list.size})", style = MaterialTheme.typography.titleMedium)
+                            if (list.isEmpty()) {
+                                Text("No members yet.")
+                            } else {
+                                list.forEach { member ->
+                                    Column {
+                                        Text(member.name, style = MaterialTheme.typography.bodyLarge)
+                                        if (member.email.isNotBlank()) {
+                                            Text(member.email, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         // request section is for students only
                         if (s.role == "STUDENT") {
