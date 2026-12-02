@@ -116,6 +116,16 @@ fun GroupRequestsScreen(
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp))
         }
 
+        // full group: say so up front and turn Accept off (accept() checks again when saving)
+        val full = (state as? RequestsState.Loaded)?.let { it.members >= it.group.capacity } ?: false
+        if (full && actionError == null) {
+            Text(
+                "This group is full. Increase the capacity in Edit to accept more students.",
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (val s = state) {
                 is RequestsState.Loading ->
@@ -145,7 +155,7 @@ fun GroupRequestsScreen(
                                     trailingContent = {
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             OutlinedButton(
-                                                enabled = busyUid == null,
+                                                enabled = busyUid == null && !full,
                                                 onClick = { handle(request, true) },
                                                 modifier = Modifier.width(100.dp)
                                             ) { Text("Accept") }

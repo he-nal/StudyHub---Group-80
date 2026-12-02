@@ -26,6 +26,11 @@ data class MembershipRequest(
 
 class DuplicateRequestException : Exception("You have already requested to join this group")
 
+class GroupFullException(members: Int, capacity: Int) : Exception(
+    "This group is full ($members of $capacity spots filled). " +
+        "Increase the capacity in Edit to accept more students."
+)
+
 object MembershipRequestRepository {
     private val root = FirebaseDatabase.getInstance().reference
     private val requests = root.child("groupRequests")
@@ -135,7 +140,7 @@ object MembershipRequestRepository {
         }
 
         val members = StudyGroupRepository.memberCount(groupId).getOrThrow()
-        if (members >= group.capacity) throw IllegalStateException("This group is full")
+        if (members >= group.capacity) throw GroupFullException(members, group.capacity)
 
         root.updateChildren(
             mapOf<String, Any?>(
