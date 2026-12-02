@@ -40,6 +40,19 @@
             android:name=".TaskFormActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".StudyGroupFormActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".MyStudyGroupsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".BrowseStudyGroupsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".StudyGroupDetailActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -194,6 +194,21 @@ fun WelcomeScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+        // study group entry points, depends on role
+        if (user.role == "STUDY_GROUP_LEADER") {
+            Button(
+                onClick = { context.startActivity(Intent(context, MyStudyGroupsActivity::class.java)) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("My study groups") }
+            Spacer(Modifier.height(8.dp))
+        }
+        if (user.role == "STUDENT") {
+            Button(
+                onClick = { context.startActivity(Intent(context, BrowseStudyGroupsActivity::class.java)) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Browse study groups") }
+            Spacer(Modifier.height(8.dp))
+        }
         Button(
             onClick = onSignOut,
             modifier = Modifier.fillMaxWidth()
